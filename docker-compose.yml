@@ -93,7 +93,7 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_WEBSOCKET_URL: ${PRODUCTIONWEBSOCKET}
-        NEXT_PUBLIC_BASESERVERURL: ${https://biselco79.com}
+        NEXT_PUBLIC_BASESERVERURL: ${PRODUCTIONBASEUR}
     image: chaddevhub/nextjs_app
     container_name: nextjs_app
 
