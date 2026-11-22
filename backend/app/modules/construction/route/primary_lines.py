@@ -5,6 +5,7 @@ from typing import List
 from ..services.post import PostServices
 from ..services.get import GetServices
 from ..schema.constuction import LineConstruction
+from ..schema.manpower import AttendanceStatus
 router = APIRouter(prefix="/construction", tags=["Construction"])
 
 
@@ -41,3 +42,10 @@ async def construct_primary_lines(
     res = await post_service.synced_line_construciton(data=data)
     
     return res
+
+@router.get("/attendance_status", response_model=List[AttendanceStatus], response_description="Attendance Status Successfuly Fetched")
+async def attendance_status(
+    get_service:GetServices = Depends(GetServices)
+):
+    return await get_service.get_attendance_status()
+    

@@ -1,7 +1,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload, load_only, joinedload
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from ....dependencies.db_session import get_session
 from ...gis.franchise_area.model.villages import Village
 from ...gis.franchise_area.model.municipality import Municipality
@@ -9,12 +9,15 @@ from ..model.construction import Construction, ManpowerStatus, LineConstruction,
 from ...gis.wires.model.conductor_wires import ConductorWires
 from ...gis.wires.model.conductor_wires import NeutralConcentricCable
 
+
+
 from geoalchemy2.functions import ST_AsGeoJSON, ST_Collect, ST_Centroid
 from pprint import pprint 
 
 class GetServices:
     def __init__(self, session: AsyncSession = Depends(get_session)):
         self.session = session
+    # GET PRIMARY LINE CONSTRUCTION
     async def get_line_construction(self):
         centroid_subquery = (
             select(
@@ -107,3 +110,19 @@ class GetServices:
             for r, c in result
         ]  
         return cleaned_result
+
+    # GET ATTENDANCE STATUS
+    async def get_attendance_status(self):
+        
+        try:
+            stmt = select(AttendanceStatus)
+            result = (await self.session.execute(stmt)).scalars().all()
+            
+            return result
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+            
+    
+        
+        
+        

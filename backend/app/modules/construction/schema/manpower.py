@@ -1,10 +1,10 @@
 from pydantic import BaseModel
 
 
-
 class AttendanceStatus(BaseModel):
     id: int
     status: str
+
 
 
 class Manpower(BaseModel):
