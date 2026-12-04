@@ -2,6 +2,7 @@ from pydantic import BaseModel, field_validator
 import json
 from datetime import date as date_type
 from typing import List, Optional
+from fastapi import UploadFile
 class GeometryType(BaseModel):
     type: str
     coordinates: List[float]
@@ -22,11 +23,30 @@ class Line(BaseModel):
     type: str
     properties: Properties
     geometry: GeometryType
-    
-    
-    
     @field_validator("geometry", mode="before")
     @classmethod
     def validate_geometry(cls, v):
         if isinstance(v, str):
             return json.loads(v)
+        
+class LineConstructionSync(BaseModel):
+    id:int
+    uuid: Optional[str] = None
+    cuuid: str
+    date_accomplished: date_type
+    task: str
+    type: str
+    # line_type:str
+    # description: str
+    # phasing: str
+    # pole_assembly: str
+    # conductor: int
+    # neutral: int
+    # lat: float
+    # lon: float
+    # image: UploadFile
+    # is_synced: bool
+    # datetime_synced: Optional[bool] = None;
+    # is_deleted:Optional[bool] = None;
+    # datetime_deleted:Optional[bool] = None ;
+    # pct_acc: Optional[bool] = None;

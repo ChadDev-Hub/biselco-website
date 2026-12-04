@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status, Form, Depends
 from typing import List
 from ..services.post import PostServices
 from ..services.get import GetServices
-from ..schema.constuction import LineConstruction
+from ..schema.constuction import LineConstruction, ConstructionSync, ConstructionSyncForm
 from ..schema.manpower import AttendanceStatus
 router = APIRouter(prefix="/construction", tags=["Construction"])
 
@@ -49,3 +49,11 @@ async def attendance_status(
 ):
     return await get_service.get_attendance_status()
     
+    
+from pprint import pprint  
+# SYNC CONSTRUCTION ACTIVITY
+@router.post("/sync")
+async def sync_construction(
+    data: ConstructionSync = Form(...), 
+): 
+    pprint(data)

@@ -13,7 +13,7 @@ from ..schema.requests import NewPrimaryLine
 from geoalchemy2.functions import ST_Point
 from pprint import pprint
 from pytz import timezone
-
+from ..schema.constuction import ConstructionSync
 
 class PostServices:
     def __init__(self, session: AsyncSession = Depends(get_session)):
@@ -139,4 +139,10 @@ class PostServices:
             }
         except Exception as e:
             await self.session.rollback()
+            raise
+    
+    async def constructions(self, data:ConstructionSync): 
+        try: 
+            print(data)
+        except Exception as e:
             raise
