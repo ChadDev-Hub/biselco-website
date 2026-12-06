@@ -36,17 +36,16 @@ class LineConstructionSync(BaseModel):
     date_accomplished: date_type
     task: str
     type: str
-    # line_type:str
-    # description: str
-    # phasing: str
-    # pole_assembly: str
-    # conductor: int
-    # neutral: int
-    # lat: float
-    # lon: float
-    # image: UploadFile
-    # is_synced: bool
-    # datetime_synced: Optional[bool] = None;
-    # is_deleted:Optional[bool] = None;
-    # datetime_deleted:Optional[bool] = None ;
-    # pct_acc: Optional[bool] = None;
+    line_type:str
+    description: str
+    phasing: str
+    pole_assembly: Optional[str] = None
+    conductor: int
+    neutral: int
+    lat: float
+    lon: float
+    image: UploadFile
+    is_synced: bool
+    is_deleted:Optional[bool] = None;
+    datetime_deleted:Optional[date_type] = None ;
+    pct_acc: Optional[float] = None;

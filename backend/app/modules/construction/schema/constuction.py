@@ -1,13 +1,14 @@
 from pydantic import BaseModel, field_validator
 from .line_construction import Line
 from typing import List,Optional, Generic, TypeVar
-from datetime import date
+from datetime import date, datetime
 from .manpower import Manpower
 from .line_construction import LineConstructionSync
 from .transformer import TransformerConstructionSync
 from .vehicle import VehicleSync
 from .manpower import ManpowerStatusSync
 import json
+from datetime import date as date_type
 
 T = TypeVar("T", bound=BaseModel)
 class FeatureCollection(BaseModel,Generic[T]):
@@ -35,21 +36,23 @@ class Constructions(BaseModel,Generic[T]):
 class LineConstruction(BaseModel):
     construction: Constructions[Line]
     
-
 class ConstructionSync(BaseModel):
     id: int;
     uuid: str;
     activity: str;
     description: str;
-    date: str;
+    date: date_type;
     is_synced: Optional[bool] = None;
     is_deleted: Optional[bool] = None;
     datetime_deleted: Optional[str] = None;
     datetime_synced: Optional[str] = None;
-    lines: Optional[List[LineConstructionSync]] = None;
-    transformers: Optional[List[TransformerConstructionSync]] = None;
-    vehicle_report: Optional[List[VehicleSync]] = None
-    manpower_status: Optional[List[ManpowerStatusSync]] = None
-
+    
 class ConstructionSyncForm(BaseModel):
     construction: str
+    
+    
+class SyncResult(BaseModel):
+    uuid: str;
+    is_synced: bool;
+    datetime_synced: datetime
+    

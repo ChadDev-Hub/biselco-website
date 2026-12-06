@@ -24,8 +24,9 @@ class Construction(BaseModel):
     activity: Mapped[str] = mapped_column(type_=Text, nullable=False)
     description: Mapped[str] = mapped_column(type_=Text, nullable=False)
     date_accomplished: Mapped[date] = mapped_column(type_=Date, nullable=False)
-    timestamp: Mapped[int] = mapped_column(type_=DateTime(
-        timezone=True), nullable=False, default=func.now())
+    datetime_synced: Mapped[date] = mapped_column(type_=Date, default=func.now())
+    is_synced: Mapped[bool] = mapped_column(type_=Boolean)
+   
     
     
     
@@ -138,7 +139,7 @@ class LineConstruction(BaseModel):
     village_id:Mapped[int] = mapped_column(ForeignKey("gis.villages.id"))
     is_synced: Mapped[bool] = mapped_column(type_=Boolean, default=False)
     datetime_synced: Mapped[datetime] = mapped_column(
-        type_=DateTime(timezone=True), nullable=True)
+        type_=DateTime(timezone=True), nullable=True, default=func.now())
     is_deleted: Mapped[bool] = mapped_column(type_=Boolean, default=False)
     datetime_deleted: Mapped[datetime] = mapped_column(
         type_=DateTime(timezone=True), nullable=True)
