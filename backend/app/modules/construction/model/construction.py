@@ -188,7 +188,7 @@ class TransformerInstallation(BaseModel):
     uuid: Mapped[uuid.UUID] = mapped_column(type_=UUID(), unique=True)
     construction_id: Mapped[int] = mapped_column(ForeignKey(
         "construction.construction.id", ondelete="CASCADE", onupdate="CASCADE"), type_=Integer, nullable=False)
-    type: Mapped[str] = mapped_column(type_=Text, nullable=False)
+    transformer_type: Mapped[int] = mapped_column(type_=Integer, nullable=False)
     use_type: Mapped[Literal["Sole", "Distribution"]]
     phasing: Mapped[str] = mapped_column(type_=Text, nullable=False)
     kva_rating: Mapped[str] = mapped_column(
@@ -200,7 +200,7 @@ class TransformerInstallation(BaseModel):
     municipality_id: Mapped[int] = mapped_column(ForeignKey("gis.municipality.id"))
     is_synced: Mapped[bool] = mapped_column(type_=Boolean, default=False)
     datetime_synced: Mapped[datetime] = mapped_column(
-        type_=DateTime(timezone=True), nullable=True)
+        type_=DateTime(timezone=True), nullable=True, default=func.now())
     is_deleted: Mapped[bool] = mapped_column(type_=Boolean, default=False)
     datetime_deleted: Mapped[datetime] = mapped_column(
         type_=DateTime(timezone=True), nullable=True)

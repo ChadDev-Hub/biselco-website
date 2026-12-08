@@ -29,6 +29,17 @@ async def GetLocation(geometry:List[float], session:AsyncSession):
 async def verifyLocation(lon:float = Form(...),
                          lat:float = Form(...),
                          session: AsyncSession= Depends(get_session)) -> VerifiedLocation:
+    """
+    Method of GetLocation Class for Verifying Location using Point Coordinates (longitude and latitude)
+    Args:
+        lon (float): longitude data. default to Form(...)
+        lat (float): latitude data. default to Form(...)
+        session (AsyncSession, optional): database session. Defaults to Depends(get_session).
+    Raises:
+        HTTPException: Exception if location not found or the location exceeds the franchise area Boundaries.
+    Returns:
+        VerifiedLocation: Result of the verification process. Contains the municipality and its id and village and its id , and location geometry.
+    """
     if not lon or not lat:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Please Provide Location")
     geometry = ST_SetSRID(ST_Point(float(lon), float(lat)),4326)

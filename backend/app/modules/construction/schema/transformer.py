@@ -15,9 +15,9 @@ class TransformerConstructionSync(BaseModel):
     phasing: str;
     lat: float;
     lon: float;
-    # is_synced:Optional[bool] = None;
-    # datetime_synced: Optional[date_type] = None;
-    # is_deleted: Optional[bool] = None;
-    # datetime_deleted: Optional[bool] = None;
-    # image: UploadFile;
+    is_synced:Optional[bool] = None;
+    datetime_synced: Optional[date_type] = None;
+    is_deleted: Optional[bool] = None;
+    datetime_deleted: Optional[bool] = None;
+    image: UploadFile;
     

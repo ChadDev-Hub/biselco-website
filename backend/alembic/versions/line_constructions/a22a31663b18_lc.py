@@ -136,6 +136,7 @@ def upgrade() -> None:
     
 
     # ADDITIONAL COLUMN FOR LINE CONSTRUCTION
+    
     op.add_column(
         "line_construction",
         sa.Column("date", sa.Date(), nullable=True),
@@ -152,7 +153,25 @@ def upgrade() -> None:
         "pct_acc >= 0 AND pct_acc <= 100",
         schema="construction"
     )
-
+    # DROP LINE CONSTRUCTION IMAGE CONSTRAINTS AND CREATE NEW CONSTRAINTS
+    op.drop_constraint(
+        "line_construction_image_line_construction_id_fkey",
+        table_name="line_construction_image",
+        schema="construction",
+        type_="foreignkey"
+    )
+    op.create_foreign_key(
+        constraint_name="line_construction_image_line_construction_id_fkey",
+        source_table="line_construction_image",
+        source_schema="construction",
+        local_cols=["line_construction_id"],
+        referent_table="line_construction",
+        referent_schema="construction",
+        remote_cols=["id"],
+        ondelete="CASCADE",
+        onupdate="CASCADE",
+    )
+    
     # ADDITIONAL COLUMN FOR TRANSFORMER INSTALLATION
     op.add_column(
         "transformer_installation",
@@ -170,7 +189,24 @@ def upgrade() -> None:
         "pct_acc >= 0 AND pct_acc <= 100",
         schema="construction"
     )
-    
+    # REMOVE TRANSOFORMER INSTALLATION IMAGE CONSTRAINTS AND ADD NEW
+    op.drop_constraint(
+        constraint_name="transformer_installation_image_transformer_installation_id_fkey",
+        table_name="transformer_installation_image",
+        schema="construction",
+        type_="foreignkey"
+    )
+    op.create_foreign_key(
+        constraint_name="transformer_installation_image_transformer_installation_id_fkey",
+        source_table="transformer_installation_image",
+        source_schema="construction",
+        local_cols=["transformer_installation_id"],
+        referent_table="transformer_installation",
+        referent_schema="construction",
+        remote_cols=["id"],
+        ondelete="CASCADE",
+        onupdate="CASCADE"
+    )
     # ALTER COLUMN AND CHANGE THE TYPE
     
     op.alter_column(

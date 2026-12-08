@@ -1,6 +1,6 @@
 from pydantic import BaseModel, field_validator
 import json
-from datetime import date as date_type
+from datetime import date as date_type, datetime
 from typing import List, Optional
 from fastapi import UploadFile
 class GeometryType(BaseModel):
@@ -46,6 +46,7 @@ class LineConstructionSync(BaseModel):
     lon: float
     image: UploadFile
     is_synced: bool
+    datetime_synced: Optional[bool] = None;
     is_deleted:Optional[bool] = None;
-    datetime_deleted:Optional[date_type] = None ;
+    datetime_deleted:Optional[datetime] = None;
     pct_acc: Optional[float] = None;
