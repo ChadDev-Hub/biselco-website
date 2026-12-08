@@ -2,7 +2,7 @@ from fastapi import HTTPException, status, Depends
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, update
-from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage
+from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage, ManpowerStatus
 from ....dependencies.hash_image import hash_image
 from ....dependencies.bucket3 import upload_image
 from ....dependencies.db_session import get_session
@@ -15,6 +15,8 @@ from pprint import pprint
 from pytz import timezone
 from ..schema.constuction import ConstructionSync
 from ..schema.transformer import TransformerConstructionSync
+from ..schema.manpower import ManpowerStatusSync
+
 
 class PostServices:
     def __init__(self, session: AsyncSession = Depends(get_session)):
@@ -42,6 +44,34 @@ class PostServices:
         )).scalar_one_or_none()
 
         if image_already_exist:
+            return True
+        else:
+            return False
+
+    async def verify_existing_transformer_image(self, image_hash, transformer_construction_id):
+        """
+        Methods for Verifying transformer Image.
+        It check withere the image exists in the transformer image table and not associated with the transformer construction id or already associated. 
+        Args:
+            image_hash (sha64): Unique image hash created
+            transformer_construction_id (int): Newly inserted trasnformer construction id
+        Returns:
+            boolean or Http Exception: Result of the process can be a True or False if image already associated with the specified transformer_construction_id if not associated but exists(associated with other transformer construction id) then raise Http exception that the image already exists  
+        """
+        existing_hash_image = (await self.session.execute(
+            select(TransformerInstallationImage)
+            .where(TransformerInstallationImage.transformer_installation_id != transformer_construction_id, TransformerInstallationImage.image_hash == image_hash)
+        )).scalar_one_or_none()
+        if existing_hash_image:
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Image already exists"
+            )
+        image_already_exists = (await self.session.execute(
+            select(TransformerInstallationImage)
+            .where(TransformerInstallationImage.transformer_installation_id == transformer_construction_id)
+        )).scalar_one_or_none()
+        if (image_already_exists):
             return True
         else:
             return False
@@ -115,16 +145,8 @@ class PostServices:
                     LineConstructionImage.line_construction_id: result['id'],
                     LineConstructionImage.image: image_url,
                     LineConstructionImage.image_hash: image_hash
-                })
-                upsrt_image = insrt_image.on_conflict_do_update(
-                    index_elements=[LineConstructionImage.id],
-                    set_={
-                        LineConstructionImage.line_construction_id: insrt_image.excluded.line_construction_id,
-                        LineConstructionImage.image: insrt_image.excluded.image,
-                        LineConstructionImage.image_hash: insrt_image.excluded.image_hash
-                    }
-                )
-                await self.session.execute(upsrt_image)
+                }).on_conflict_do_nothing()
+                await self.session.execute(insrt_image)
 
             # VERIFY IMAGE HASH  ===========================================================
             await self.session.commit()
@@ -135,8 +157,8 @@ class PostServices:
             }
         except Exception as e:
             raise
-    
-    async def synced_transformer_construction(self, data:TransformerConstructionSync):
+
+    async def synced_transformer_construction(self, data: TransformerConstructionSync):
         """
         Method for syncing transformer construction into the database and verifying the image hash, locations, and other details. 
 
@@ -145,32 +167,112 @@ class PostServices:
         Returns:
             dict: A dictionary containing the result of the operations.
         """
-        # VERIFY LOCATIONS ===========================================================
-        location = await verifyLocation(data.lon, data.lat)
-        construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
-        print(construction_id)
-        # VERIFY LOCATIONS ===========================================================
-     
-        # INSERT CONSTRUCTIONS INTO THE DATABASE
-        insrt_stmt = insert(TransformerInstallation).value({
-            TransformerInstallation.uuid: data.uuid,
-            TransformerInstallation.construction_id: construction_id,
-            TransformerInstallation.transformer_type : data.transformer_type,
-            TransformerInstallation.use_type : data.use_type,
-            TransformerInstallation.phasing : data.phasing,
-            TransformerInstallation.geometry : ST_Point(data.lon, data.lat),
-            TransformerInstallation.village_id : location.village_id,
-            TransformerInstallation.municipality_id : location.municipal_id,
-            TransformerInstallation.is_synced: True,
-            TransformerInstallation.date : data.date,
-            TransformerInstallation.pct_acc : data.pct_acc
-        })
-        
-       
-            
 
-        
-        
+        try:
+            # VERIFY LOCATIONS ===========================================================
+            location = await verifyLocation(data.lon, data.lat, self.session)
+            construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
+
+            # VERIFY LOCATIONS ===========================================================
+
+            # INSERT CONSTRUCTIONS INTO THE DATABASE
+            insrt_stmt = insert(TransformerInstallation).values({
+                TransformerInstallation.uuid: data.uuid,
+                TransformerInstallation.construction_id: construction_id,
+                TransformerInstallation.transformer_type_id: data.transformer_type,
+                TransformerInstallation.use_type: data.use_type,
+                TransformerInstallation.phasing: data.phasing,
+                TransformerInstallation.geometry: ST_Point(data.lon, data.lat),
+                TransformerInstallation.village_id: location.village_id,
+                TransformerInstallation.municipality_id: location.municipal_id,
+                TransformerInstallation.is_synced: True,
+                TransformerInstallation.date: data.date,
+                TransformerInstallation.pct_acc: data.pct_acc
+            })
+
+            upsrt_stmt = insrt_stmt.on_conflict_do_update(
+                index_elements=[TransformerInstallation.uuid],
+                set_={
+                    TransformerInstallation.uuid: insrt_stmt.excluded.uuid,
+                    TransformerInstallation.construction_id: insrt_stmt.excluded.construction_id,
+                    TransformerInstallation.transformer_type_id: insrt_stmt.excluded.transformer_type_id,
+                    TransformerInstallation.use_type: insrt_stmt.excluded.use_type,
+                    TransformerInstallation.phasing: insrt_stmt.excluded.phasing,
+                    TransformerInstallation.geometry: insrt_stmt.excluded.geometry,
+                    TransformerInstallation.village_id: insrt_stmt.excluded.village_id,
+                    TransformerInstallation.municipality_id: insrt_stmt.excluded.municipality_id,
+                    TransformerInstallation.is_synced: True,
+                    TransformerInstallation.date: insrt_stmt.excluded.date,
+                    TransformerInstallation.pct_acc: insrt_stmt.excluded.pct_acc
+                }
+            ).returning(
+                TransformerInstallation.id, TransformerInstallation.uuid, TransformerInstallation.is_synced, TransformerInstallation.datetime_synced
+            )
+            result = (await self.session.execute(upsrt_stmt)).mappings().one()
+
+            # PROCESS AND HASH IMAGE AND VERIFY IT
+            image_hash = hash_image(data.image.file)
+            verified = await self.verify_existing_transformer_image(image_hash, result['id'])
+            print("image already exists: ", verified)
+            if not verified:
+                image_url = await upload_image(data.image, folder="transformer_constructions")
+                img_stmt = insert(TransformerInstallationImage).values(
+                    {TransformerInstallationImage.transformer_installation_id: result['id'],
+                     TransformerInstallationImage.image: image_url,
+                     TransformerInstallationImage.image_hash: image_hash,
+                     }
+                )
+                await self.session.execute(img_stmt)
+            await self.session.commit()
+
+            return {
+                "uuid": str(result['uuid']),
+                "datetime_synced": result['datetime_synced'].astimezone(self.manilaTimezone),
+                "is_synced": result['is_synced']
+            }
+        except Exception as e:
+            raise
+
+    async def sync_manpower_status(self, data: ManpowerStatusSync):
+        """
+        Method for Processing Manpower Status Data.
+        It process ManpowerStatus Data and insert into the database including
+        Args:
+            data (ManpowerStatusSync): The data to processs and insert into the dabase. Default to ManpowerStatusSync
+        Returns:
+            dict: A dictionary containing the result of the operation. default dict.
+        """
+        try:
+            construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
+            insrt_stmt = insert(ManpowerStatus).values({
+                ManpowerStatus.uuid: data.uuid,
+                ManpowerStatus.construction_id: construction_id,
+                ManpowerStatus.assigned_personnel: data.assigned_personnel,
+                ManpowerStatus.attendance_status_id: data.attendance_status,
+                ManpowerStatus.reason_of_absence: data.reason_of_absence,
+                ManpowerStatus.is_synced: True
+            })
+            upsrt_stmt = insrt_stmt.on_conflict_do_update(
+                index_elements=[ManpowerStatus.uuid],
+                set_={
+                    ManpowerStatus.construction_id: insrt_stmt.excluded.construction_id,
+                    ManpowerStatus.assigned_personnel: insrt_stmt.excluded.assigned_personnel,
+                    ManpowerStatus.attendance_status_id: insrt_stmt.excluded.attendance_status_id,
+                    ManpowerStatus.reason_of_absence: insrt_stmt.excluded.reason_of_absence,
+                    ManpowerStatus.is_synced: insrt_stmt.excluded.is_synced
+                }
+            ).returning(ManpowerStatus.id, ManpowerStatus.uuid, ManpowerStatus.datetime_synced, ManpowerStatus.is_synced)
+            result = (await self.session.execute(upsrt_stmt)).mappings().one()
+            return {
+                "uuid" : str(result['uuid']),
+                "is_synced" : result['is_synced'],
+                "datetime_synced": result['datetime_synced'].astimezone(self.manilaTimezone)
+             }
+        except Exception as e:
+            print(e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=e)
+
     async def sync_constructions(self, data: ConstructionSync):
         try:
             # INSERT CONSTRUCTIONS INTO THE DATABASE

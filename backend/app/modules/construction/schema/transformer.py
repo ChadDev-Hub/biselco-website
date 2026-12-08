@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from datetime import date as date_type
+from datetime import date as date_type, datetime
 from fastapi import UploadFile
 
 class TransformerConstructionSync(BaseModel): 
@@ -16,7 +16,7 @@ class TransformerConstructionSync(BaseModel):
     lat: float;
     lon: float;
     is_synced:Optional[bool] = None;
-    datetime_synced: Optional[date_type] = None;
+    datetime_synced: Optional[datetime] = None;
     is_deleted: Optional[bool] = None;
     datetime_deleted: Optional[bool] = None;
     image: UploadFile;

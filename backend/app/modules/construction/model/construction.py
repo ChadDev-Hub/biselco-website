@@ -63,12 +63,16 @@ class ManpowerStatus(BaseModel):
     __table_args__ = {"schema": "construction"}
     id: Mapped[int] = mapped_column(
         primary_key=True, autoincrement=True, type_=Integer)
+    uuid: Mapped[uuid.UUID]
     construction_id: Mapped[int] = mapped_column(ForeignKey(
         "construction.construction.id", ondelete="CASCADE", onupdate="CASCADE"), type_=Integer, nullable=False)
     assigned_personnel: Mapped[str]
     attendance_status_id: Mapped[int] = mapped_column(ForeignKey("construction.attendance_status.id"), type_=Integer, nullable=False)
     reason_of_absence: Mapped[str]
-    
+    is_synced: Mapped[bool]
+    datetime_synced: Mapped[datetime] = mapped_column(default=func.now())
+    is_deleted: Mapped[bool]
+    datetime_deleted:Mapped[datetime]
     # relationship
     construction_activity: Mapped["Construction"] = relationship(
         back_populates="manpower_status"
@@ -82,12 +86,16 @@ class VehicleReport(BaseModel):
     __table_args__ = {"schema": "construction"}
     id: Mapped[int] = mapped_column(
         primary_key=True, autoincrement=True, type_=Integer)
+    uuid: Mapped[uuid.UUID] 
     construction_id: Mapped[int] = mapped_column(ForeignKey(
         "construction.construction.id", ondelete="CASCADE", onupdate="CASCADE"), type_=Integer, nullable=False)
     vehicle_name: Mapped[str]
     mileage_start: Mapped[float]
     mileage_end: Mapped[float]
-    
+    is_synced: Mapped[bool]
+    datetime_synced: Mapped[datetime] = mapped_column(default=func.now())
+    is_deleted: Mapped[bool]
+    datetime_deleted:Mapped[datetime]
     # relationship
     construction_activity: Mapped["Construction"] = relationship(
         back_populates="vehicle_report"
@@ -188,7 +196,7 @@ class TransformerInstallation(BaseModel):
     uuid: Mapped[uuid.UUID] = mapped_column(type_=UUID(), unique=True)
     construction_id: Mapped[int] = mapped_column(ForeignKey(
         "construction.construction.id", ondelete="CASCADE", onupdate="CASCADE"), type_=Integer, nullable=False)
-    transformer_type: Mapped[int] = mapped_column(type_=Integer, nullable=False)
+    transformer_type_id: Mapped[int] = mapped_column(type_=Integer, nullable=False)
     use_type: Mapped[Literal["Sole", "Distribution"]]
     phasing: Mapped[str] = mapped_column(type_=Text, nullable=False)
     kva_rating: Mapped[str] = mapped_column(

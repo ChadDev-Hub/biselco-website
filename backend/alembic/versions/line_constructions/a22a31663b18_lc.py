@@ -84,6 +84,14 @@ def upgrade() -> None:
         sa.Column("attendance_status_id", sa.Integer(), sa.ForeignKey(
             "construction.attendance_status.id", ondelete="CASCADE", onupdate="CASCADE"), nullable=True),
         sa.Column("reason_of_absence", sa.String(), nullable=True),
+        sa.Column("is_synced", sa.Boolean(),
+                  server_default=sa.false(), nullable=True),
+        sa.Column("datetime_synced", sa.DateTime(
+            timezone=True), nullable=True),
+        sa.Column("is_deleted", sa.Boolean(),
+                  nullable=True, server_default=sa.false()),
+        sa.Column("datetime_deleted", sa.DateTime(
+            timezone=True), nullable=True),
         if_not_exists=True,
         schema="construction",
     )
@@ -94,49 +102,59 @@ def upgrade() -> None:
         sa.Column("uuid", sa.UUID(), nullable=True, unique=True),
         sa.Column("construction_id", sa.Integer(), sa.ForeignKey(
             "construction.construction.id", ondelete="CASCADE", onupdate="CASCADE"), nullable=True),
-    
+
         sa.Column("vehicle_name", sa.String(), nullable=True),
         sa.Column("mileage_start", sa.Float(), nullable=True),
         sa.Column("mileage_end", sa.Float(), nullable=True),
         sa.Column("total_mileage", sa.Float(),  sa.Computed(
             "mileage_end - mileage_start", persisted=True), nullable=True),
+        sa.Column("is_synced", sa.Boolean(),
+                  server_default=sa.false(), nullable=True),
+        sa.Column("datetime_synced", sa.DateTime(
+            timezone=True), nullable=True),
+        sa.Column("is_deleted", sa.Boolean(),
+                  nullable=True, server_default=sa.false()),
+        sa.Column("datetime_deleted", sa.DateTime(
+            timezone=True), nullable=True),
         if_not_exists=True,
         schema="construction",
     )
-    
+
     # DROP TIMESTAMPED COLUMN FOR CONSTRUCTION
-    op.drop_column("construction", "timestamp", schema="construction", if_exists=True)
-    
+    op.drop_column("construction", "timestamp",
+                   schema="construction", if_exists=True)
+
     # ADDITIONAL COLUMN FOR CONSTRUCTION
     op.add_column(
         "construction",
-        sa.Column("datetime_synced", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("datetime_synced", sa.DateTime(
+            timezone=True), nullable=True),
         schema="construction"
     )
-    
+
     op.add_column(
         "construction",
-        sa.Column("is_synced", sa.Boolean(), nullable=True, server_default=sa.false()),
+        sa.Column("is_synced", sa.Boolean(), nullable=True,
+                  server_default=sa.false()),
         schema="construction"
     )
-    
-    op.add_column(
-        "construction", 
-        sa.Column("datetime_deleted", sa.DateTime(timezone=True), nullable=True),
-        schema="construction"
-        )
-    
+
     op.add_column(
         "construction",
-        sa.Column("deleted", sa.Boolean(), nullable=True, server_default=sa.false()),
+        sa.Column("datetime_deleted", sa.DateTime(
+            timezone=True), nullable=True),
         schema="construction"
     )
-    
-    
-    
+
+    op.add_column(
+        "construction",
+        sa.Column("deleted", sa.Boolean(), nullable=True,
+                  server_default=sa.false()),
+        schema="construction"
+    )
 
     # ADDITIONAL COLUMN FOR LINE CONSTRUCTION
-    
+
     op.add_column(
         "line_construction",
         sa.Column("date", sa.Date(), nullable=True),
@@ -171,7 +189,7 @@ def upgrade() -> None:
         ondelete="CASCADE",
         onupdate="CASCADE",
     )
-    
+
     # ADDITIONAL COLUMN FOR TRANSFORMER INSTALLATION
     op.add_column(
         "transformer_installation",
@@ -208,7 +226,7 @@ def upgrade() -> None:
         onupdate="CASCADE"
     )
     # ALTER COLUMN AND CHANGE THE TYPE
-    
+
     op.alter_column(
         "transformer_installation",
         "use_type",
@@ -217,7 +235,7 @@ def upgrade() -> None:
         nullable=True,
         schema="construction"
     )
-    
+
     op.alter_column(
         table_name="transformer_installation",
         column_name="type",
@@ -246,17 +264,21 @@ def upgrade() -> None:
         schema="construction",
         if_exists=True
     )
+
+
 def downgrade() -> None:
     """Downgrade schema."""
-    
+
     op.add_column(
         "transformer_installation",
-        sa.Column("kva_rating", sa.Numeric(precision=10, scale=2), nullable=True),
+        sa.Column("kva_rating", sa.Numeric(
+            precision=10, scale=2), nullable=True),
         schema="construction",
         if_not_exists=True
     )
-    
-    op.drop_constraint("transformer_installation_transofmer_type_id_fkey", "transformer_installation", schema="construction", if_exists=True)
+
+    op.drop_constraint("transformer_installation_transofmer_type_id_fkey",
+                       "transformer_installation", schema="construction", if_exists=True)
     op.alter_column(
         table_name="transformer_installation",
         column_name="transformer_type_id",
@@ -268,21 +290,30 @@ def downgrade() -> None:
         postgresql_using="transformer_type_id::text",
         if_exists=True
     )
-    
-    op.drop_column("construction", "datetime_synced", schema="construction", if_exists=True)
-    op.drop_column("construction", "is_synced", schema="construction", if_exists=True)
-    op.drop_column("construction", "datetime_deleted", schema="construction", if_exists=True)
-    op.drop_column("construction", "deleted", schema="construction", if_exists=True)
-    
-    op.drop_constraint("construction_pct_acc_check", "line_construction", schema="construction", if_exists=True)
-    op.drop_constraint("construction_pct_acc_check", "transformer_installation", schema="construction", if_exists=True)
-    
-    op.drop_column("transformer_installation", "date", schema="construction", if_exists=True)
-    op.drop_column("transformer_installation", "pct_acc", schema="construction", if_exists=True)
-    
-    op.drop_column("line_construction", "date", schema="construction", if_exists=True)
-    op.drop_column("line_construction", "pct_acc", schema="construction", if_exists=True)
-    
+
+    op.drop_column("construction", "datetime_synced",
+                   schema="construction", if_exists=True)
+    op.drop_column("construction", "is_synced",
+                   schema="construction", if_exists=True)
+    op.drop_column("construction", "datetime_deleted",
+                   schema="construction", if_exists=True)
+    op.drop_column("construction", "deleted",
+                   schema="construction", if_exists=True)
+
+    op.drop_constraint("construction_pct_acc_check",
+                       "line_construction", schema="construction", if_exists=True)
+    op.drop_constraint("construction_pct_acc_check",
+                       "transformer_installation", schema="construction", if_exists=True)
+
+    op.drop_column("transformer_installation", "date",
+                   schema="construction", if_exists=True)
+    op.drop_column("transformer_installation", "pct_acc",
+                   schema="construction", if_exists=True)
+
+    op.drop_column("line_construction", "date",
+                   schema="construction", if_exists=True)
+    op.drop_column("line_construction", "pct_acc",
+                   schema="construction", if_exists=True)
 
     op.drop_table("vehicle_report", schema="construction", if_exists=True)
     op.drop_table("man_power_status", schema="construction", if_exists=True)

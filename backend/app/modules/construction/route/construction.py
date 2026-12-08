@@ -7,6 +7,7 @@ from ..schema.manpower import AttendanceStatus
 from ..schema.line_construction import LineConstructionSync
 from ..services.post import PostServices
 from ..schema.transformer import TransformerConstructionSync
+from ..schema.manpower import ManpowerStatusSync
 router = APIRouter(prefix="/construction", tags=["Construction"])
 
 # GET ALL LINE CONSTRUCTION
@@ -51,7 +52,7 @@ async def construct_primary_lines(
     result = await service.synced_line_construction(data)
     return result
 
-@router.post("/transformer_task/sync")
+@router.post("/transformer_task/sync", response_model=SyncResult)
 async def transformer_task_async(
     service: PostServices = Depends(),
     data: TransformerConstructionSync = Form(...),
@@ -66,7 +67,7 @@ async def transformer_task_async(
         SyncResult: Result of the synchronization operation.
     """
     result = await service.synced_transformer_construction(data)
-    return True
+    return result
 
 # SYNC CONSTRUCTION ACTIVITY
 @router.post("/sync", response_model=SyncResult)
@@ -87,4 +88,23 @@ async def sync_construction(
     result = await services.sync_constructions(data)
     return result
     
+# SYNCE MANPOWER STATUS
+@router.post("/manpower_status/sync",response_model=SyncResult)
+async def sync_manpower_status(
+    services:PostServices = Depends(PostServices),
+    data: ManpowerStatusSync = Form(...)
+):
+    """
+    Sync construction manpower status
+    This end point Sync and process construction activity
+    Args:
+        services (PostServices, optional): Service responsible for processing the manpower data. Defaults to Depends(PostServices).
+        data (ManpowerStatusSync, optional): Manpower Status Data sent through multipart/form-data format. Defaults to Form(...).
+    
+    Resturns:
+        SyncResult: Result of the synchronization operation
+    """
+    
+    result = await services.sync_manpower_status(data)
+    return result
 # SYNC ROUTES ========================================================================================================================
