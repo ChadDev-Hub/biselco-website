@@ -14,6 +14,6 @@ class VehicleSync(BaseModel):
     mileage_end: float;
     total_mileage: float;
     is_synced: Optional[bool] = None;
-    datetime_synced: Optional[bool] = None;
+    datetime_synced: Optional[datetime] = None;
     is_deleted: Optional[bool] = None;
-    datetime_deleted: Optional[bool] = None;
+    datetime_deleted: Optional[datetime] = None;

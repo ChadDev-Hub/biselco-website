@@ -2,7 +2,7 @@ from fastapi import HTTPException, status, Depends
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, update
-from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage, ManpowerStatus
+from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage, ManpowerStatus, VehicleReport
 from ....dependencies.hash_image import hash_image
 from ....dependencies.bucket3 import upload_image
 from ....dependencies.db_session import get_session
@@ -16,7 +16,7 @@ from pytz import timezone
 from ..schema.constuction import ConstructionSync
 from ..schema.transformer import TransformerConstructionSync
 from ..schema.manpower import ManpowerStatusSync
-
+from ..schema.vehicle import VehicleSync
 
 class PostServices:
     def __init__(self, session: AsyncSession = Depends(get_session)):
@@ -109,8 +109,8 @@ class PostServices:
                 LineConstruction.municipality_id: location.municipal_id,
                 LineConstruction.is_synced: True,
                 LineConstruction.date: data.date_accomplished,
-                LineConstruction.pct_acc: data.pct_acc
-
+                LineConstruction.pct_acc: data.pct_acc,
+                LineConstruction.datetime_synced : datetime.now()
             })
             # UPSERT STATEMENT
             upsrt_stmt = insrt_stmt.on_conflict_do_update(
@@ -126,7 +126,8 @@ class PostServices:
                     LineConstruction.geometry: insrt_stmt.excluded.geometry,
                     LineConstruction.is_synced: insrt_stmt.excluded.is_synced,
                     LineConstruction.date: insrt_stmt.excluded.date,
-                    LineConstruction.pct_acc: insrt_stmt.excluded.pct_acc
+                    LineConstruction.pct_acc: insrt_stmt.excluded.pct_acc,
+                    LineConstruction.datetime_synced : insrt_stmt.excluded.datetime_synced
                 }
             ).returning(LineConstruction.id, LineConstruction.uuid, LineConstruction.is_synced, LineConstruction.datetime_synced)
 
@@ -187,7 +188,8 @@ class PostServices:
                 TransformerInstallation.municipality_id: location.municipal_id,
                 TransformerInstallation.is_synced: True,
                 TransformerInstallation.date: data.date,
-                TransformerInstallation.pct_acc: data.pct_acc
+                TransformerInstallation.pct_acc: data.pct_acc,
+                TransformerInstallation.datetime_synced : datetime.now()
             })
 
             upsrt_stmt = insrt_stmt.on_conflict_do_update(
@@ -203,7 +205,8 @@ class PostServices:
                     TransformerInstallation.municipality_id: insrt_stmt.excluded.municipality_id,
                     TransformerInstallation.is_synced: True,
                     TransformerInstallation.date: insrt_stmt.excluded.date,
-                    TransformerInstallation.pct_acc: insrt_stmt.excluded.pct_acc
+                    TransformerInstallation.pct_acc: insrt_stmt.excluded.pct_acc,
+                    TransformerInstallation.datetime_synced : insrt_stmt.excluded.datetime_synced
                 }
             ).returning(
                 TransformerInstallation.id, TransformerInstallation.uuid, TransformerInstallation.is_synced, TransformerInstallation.datetime_synced
@@ -250,7 +253,9 @@ class PostServices:
                 ManpowerStatus.assigned_personnel: data.assigned_personnel,
                 ManpowerStatus.attendance_status_id: data.attendance_status,
                 ManpowerStatus.reason_of_absence: data.reason_of_absence,
-                ManpowerStatus.is_synced: True
+                ManpowerStatus.is_synced: True,
+                ManpowerStatus.datetime_synced: datetime.now()
+                
             })
             upsrt_stmt = insrt_stmt.on_conflict_do_update(
                 index_elements=[ManpowerStatus.uuid],
@@ -259,7 +264,8 @@ class PostServices:
                     ManpowerStatus.assigned_personnel: insrt_stmt.excluded.assigned_personnel,
                     ManpowerStatus.attendance_status_id: insrt_stmt.excluded.attendance_status_id,
                     ManpowerStatus.reason_of_absence: insrt_stmt.excluded.reason_of_absence,
-                    ManpowerStatus.is_synced: insrt_stmt.excluded.is_synced
+                    ManpowerStatus.is_synced: insrt_stmt.excluded.is_synced,
+                    ManpowerStatus.datetime_synced: insrt_stmt.excluded.datetime_synced
                 }
             ).returning(ManpowerStatus.id, ManpowerStatus.uuid, ManpowerStatus.datetime_synced, ManpowerStatus.is_synced)
             result = (await self.session.execute(upsrt_stmt)).mappings().one()
@@ -282,7 +288,8 @@ class PostServices:
                 Construction.activity: data.activity,
                 Construction.date_accomplished: data.date,
                 Construction.description: data.description,
-                Construction.is_synced: True
+                Construction.is_synced: True,
+                Construction.datetime_synced: datetime.now()
             })
             upsrt_stmt = insrt_stmt.on_conflict_do_update(
                 index_elements=["uuid"],
@@ -290,7 +297,8 @@ class PostServices:
                     Construction.activity: insrt_stmt.excluded.activity,
                     Construction.date_accomplished: insrt_stmt.excluded.date_accomplished,
                     Construction.description: insrt_stmt.excluded.description,
-                    Construction.is_synced: insrt_stmt.excluded.is_synced
+                    Construction.is_synced: insrt_stmt.excluded.is_synced,
+                    Construction.datetime_synced : insrt_stmt.excluded.datetime_synced
                 }
             ).returning(Construction.is_synced, Construction.uuid, Construction.datetime_synced)
             result = (await self.session.execute(upsrt_stmt)).mappings().one()
@@ -305,3 +313,39 @@ class PostServices:
             print(e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=e)
+
+    async def sync_vehicle(self, data: VehicleSync):
+        try:
+            construction_id  = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
+            
+            insrt_stmt = insert(VehicleReport).values({
+                VehicleReport.construction_id : construction_id,
+                VehicleReport.uuid : data.uuid,
+                VehicleReport.vehicle_name : data.vehicle_name,
+                VehicleReport.mileage_start : data.mileage_start,
+                VehicleReport.mileage_end : data.mileage_end,
+                VehicleReport.is_synced : True,
+                VehicleReport.datetime_synced : datetime.now()
+
+            })
+            upsrt_stmt = insrt_stmt.on_conflict_do_update(
+                index_elements=[VehicleReport.uuid],
+                set_={
+                    VehicleReport.construction_id : insrt_stmt.excluded.construction_id,
+                    VehicleReport.vehicle_name : insrt_stmt.excluded.vehicle_name,
+                    VehicleReport.mileage_end : insrt_stmt.excluded.mileage_end,
+                    VehicleReport.mileage_start : insrt_stmt.excluded.mileage_start,
+                    VehicleReport.is_synced : insrt_stmt.excluded.is_synced,
+                    VehicleReport.datetime_synced : insrt_stmt.excluded.datetime_synced
+                }
+            ).returning(VehicleReport.id, VehicleReport.uuid, VehicleReport.is_synced, VehicleReport.datetime_synced)
+            result = (await self.session.execute(upsrt_stmt)).one()
+            await self.session.commit()
+            return {
+                "uuid" : str(result.uuid),
+                "is_synced" : result.is_synced,
+                "datetime_synced" : result.datetime_synced.astimezone(self.manilaTimezone)
+            }
+        except Exception as e:
+            self.session.rollback()
+            raise

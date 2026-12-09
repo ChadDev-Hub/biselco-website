@@ -8,6 +8,8 @@ from ..schema.line_construction import LineConstructionSync
 from ..services.post import PostServices
 from ..schema.transformer import TransformerConstructionSync
 from ..schema.manpower import ManpowerStatusSync
+from ..schema.vehicle import VehicleSync
+from typing import Optional
 router = APIRouter(prefix="/construction", tags=["Construction"])
 
 # GET ALL LINE CONSTRUCTION
@@ -16,17 +18,12 @@ async def get_line_construction(
     get_services: GetServices = Depends(GetServices)
 ):
     return await get_services.get_line_construction()
-
-
+# GET ALL ATTENDANCE STATUS
 @router.get("/attendance_status", response_model=List[AttendanceStatus], response_description="Attendance Status Successfuly Fetched")
 async def attendance_status(
     get_service:GetServices = Depends(GetServices)
 ):
     return await get_service.get_attendance_status()
-
-
-
-
 
 # SYNC ROUTES ========================================================================================================================
 @router.post("/line_task/sync", response_model=SyncResult)
@@ -106,5 +103,13 @@ async def sync_manpower_status(
     """
     
     result = await services.sync_manpower_status(data)
+    return result
+
+@router.post("/vehicle_report/sync", response_model=SyncResult)
+async def sync_manpower_status(
+    services: PostServices = Depends(PostServices),
+    data: VehicleSync = Form(...)
+):
+    result = await services.sync_vehicle(data)
     return result
 # SYNC ROUTES ========================================================================================================================

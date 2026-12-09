@@ -54,5 +54,10 @@ class ConstructionSyncForm(BaseModel):
 class SyncResult(BaseModel):
     uuid: str;
     is_synced: bool;
-    datetime_synced: datetime
+    datetime_synced: str;
     
+    @field_validator("datetime_synced", mode="before")
+    @classmethod
+    def convert_date_to_str(cls, v):
+        if isinstance(v, datetime):
+            return v.strftime("%b %d, %Y %I:%M %p")
