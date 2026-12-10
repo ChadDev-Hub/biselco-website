@@ -2,7 +2,7 @@ from fastapi import HTTPException, status, Depends
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, update
-from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage, ManpowerStatus, VehicleReport
+from ..model.construction import LineConstruction, TransformerInstallation, Construction, LineConstructionImage, TransformerInstallationImage, ManpowerStatus, VehicleReport, OtherTask, OtherTaskImage
 from ....dependencies.hash_image import hash_image
 from ....dependencies.bucket3 import upload_image
 from ....dependencies.db_session import get_session
@@ -17,7 +17,7 @@ from ..schema.constuction import ConstructionSync
 from ..schema.transformer import TransformerConstructionSync
 from ..schema.manpower import ManpowerStatusSync
 from ..schema.vehicle import VehicleSync
-
+from ..schema.other_task import OtherTaskSync
 class PostServices:
     def __init__(self, session: AsyncSession = Depends(get_session)):
         self.session = session
@@ -355,3 +355,21 @@ class PostServices:
         except Exception as e:
             self.session.rollback()
             raise
+    async def sync_other_task(self, data: OtherTaskSync):
+        try:
+            # SELECT THE EXISTING CONSTRUCTION RECORD
+            construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).one()
+            
+            # VERIFY LOCATION 
+            location = verifyLocation(data.longitude, data.latitude, self.session)
+            
+            # INSERT OTHER TASK
+            insrt_stmt = insert(OtherTask).values({
+                OtherTask.uuid : data.uuid,
+                OtherTask.construction_id : construction_id,
+                OtherTask.
+            })
+            
+            await self.session.commit()
+        except Exception as e:
+            

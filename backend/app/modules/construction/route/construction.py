@@ -128,7 +128,7 @@ async def sync_other_task(
         SyncResult: Result of the synchronization operation
     """
     
-    result = await services.sync_other_task(data)
+    result = await services.SYNC
     return result
 
 # SYNC ROUTES ========================================================================================================================
