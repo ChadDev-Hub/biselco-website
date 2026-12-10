@@ -28,9 +28,6 @@ class Construction(BaseModel):
     is_synced: Mapped[bool] = mapped_column(type_=Boolean)
    
     
-    
-    
-    
     # RELATIONSHIP
     
     lines: Mapped[List["LineConstruction"]] = relationship(
@@ -41,6 +38,9 @@ class Construction(BaseModel):
         back_populates="construction_activity", cascade="all, delete-orphan")
     vehicle_report: Mapped[List["VehicleReport"]] = relationship(
         back_populates="construction_activity", cascade="all, delete-orphan")
+    other_task: Mapped[List[OtherTask]] = relationship(
+        back_populates="construction_activity", cascade="all, delete-orphan"
+    )
     
     
     # RELATIONSHIP
@@ -101,7 +101,6 @@ class VehicleReport(BaseModel):
         back_populates="vehicle_report"
     )
     
-
 # LINE CONSTRUCTION
 class LineConstruction(BaseModel):
     """
@@ -186,8 +185,6 @@ class LineConstructionImage(BaseModel):
     
     line_construction:Mapped["LineConstruction"] = relationship(back_populates="images")
     
-    
-
 class TransformerInstallation(BaseModel):
     __tablename__ = 'transformer_installation'
     __table_args__ = {"schema": "construction"}
@@ -225,7 +222,6 @@ class TransformerInstallation(BaseModel):
         back_populates="transformer_installation"
     )
 
-
 # TRANSFORMER INSTALLATION IMAGE
 class TransformerInstallationImage(BaseModel):
     __tablename__="transformer_installation_image"
@@ -236,4 +232,31 @@ class TransformerInstallationImage(BaseModel):
     transformer_installation_id:Mapped[int] = mapped_column(ForeignKey("construction.transformer_installation.id"), type_=Integer, nullable=False)
     image: Mapped[str]
     image_hash:Mapped[str]
+
+# OTHER TASK ORM CLASS
+class OtherTask(BaseModel):
+    __tablename__ = "other_task"
+    __table_args__ = {"schema" : "construction"}
+    id:Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[uuid.UUID] = mapped_column(unique=True, nullable=False)
+    construction_id: Mapped[int] = mapped_column(ForeignKey("construction.construction.id"))
+    description: Mapped[str] = mapped_column(nullable=True)
+    is_synced:Mapped[bool] = mapped_column(nullable=True)
+    datetime_synced: Mapped[datetime] = mapped_column(nullable=True)
+    is_deleted:Mapped[bool] = mapped_column(nullable=True)
+    datetime_deleted: Mapped[datetime] = mapped_column(nullable=True)
+    pct_acc:Mapped[float] = mapped_column(nullable=True)
+    geometry:Mapped[WKBElement] = mapped_column(nullable=True)
     
+    construction_activity: Mapped[Construction] = relationship(back_populates="other_tasks")
+    images: Mapped[List[OtherTaskImage]] = relationship(back_populates="other_tasks", cascade="all, delete-orphan")
+
+class OtherTaskImage(BaseModel):
+    __tablename__ = "other_task_image",
+    __table_args__ = {"schema" : "construction"}
+    id:Mapped[int] = mapped_column(primary_key=True)
+    other_task_id: Mapped[int] = mapped_column(ForeignKey("construction.other_task.id"))
+    image: Mapped[str] = mapped_column(nullable=True)
+    image_hash: Mapped[str] = mapped_column(nullable=True)
+    other_task: Mapped[OtherTask] = relationship(back_populates="images")
+

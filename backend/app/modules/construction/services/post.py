@@ -315,6 +315,12 @@ class PostServices:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=e)
 
     async def sync_vehicle(self, data: VehicleSync):
+        """Sync and Store Vehicle Report
+        Args:
+            data (VehicleSync): VehicleSync object containing vehicle report details
+        Returns:
+            dict: Vehicle report details after sync
+        """
         try:
             construction_id  = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
             

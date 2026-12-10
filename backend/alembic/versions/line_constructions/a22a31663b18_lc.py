@@ -9,7 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-
+from geoalchemy2 import Geometry
 
 # revision identifiers, used by Alembic.
 revision: str = 'a22a31663b18'
@@ -264,11 +264,39 @@ def upgrade() -> None:
         schema="construction",
         if_exists=True
     )
-
+    
+    # OTHER TASK
+    op.create_table(
+        "other_task",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("uuid", sa.UUID(), nullable=True, unique=True),
+        sa.Column("construction_id", sa.Integer(), sa.ForeignKey("construction.construction.id",ondelete="CASCADE", onupdate="CASCADE"), nullable=True),
+        sa.Column("description", sa.Text(), nullable=True),
+        sa.Column("is_synced", sa.Boolean(), nullable=True),
+        sa.Column("datetime_synced", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("is_deleted", sa.Boolean(), nullable=True),
+        sa.Column("datetime_deleted", sa.DateTime(), nullable=True),
+        sa.Column("pct_acc", sa.Float(), nullable=True),
+        sa.Column("geometry", Geometry("POINT", srid=4326), nullable=True),
+        schema="construction",
+        if_not_exists=True
+        ),
+    op.create_table(
+        "other_task_image",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("other_task_id", sa.Integer(), nullable=True),
+        sa.Column("image", sa.Text(), nullable=True),
+        sa.Column("image_hash", sa.String(64), nullable=True),
+        schema="construction",
+        if_not_exists=True
+    )
 
 def downgrade() -> None:
     """Downgrade schema."""
 
+    
+    op.drop_table("other_task_image", schema="construction", if_exists=True)
+    op.drop_table("other_task", schema="construction", if_exists=True)
     op.add_column(
         "transformer_installation",
         sa.Column("kva_rating", sa.Numeric(

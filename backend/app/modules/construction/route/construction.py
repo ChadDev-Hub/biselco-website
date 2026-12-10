@@ -9,6 +9,7 @@ from ..services.post import PostServices
 from ..schema.transformer import TransformerConstructionSync
 from ..schema.manpower import ManpowerStatusSync
 from ..schema.vehicle import VehicleSync
+from ..schema.other_task import OtherTaskSync
 from typing import Optional
 router = APIRouter(prefix="/construction", tags=["Construction"])
 
@@ -112,4 +113,22 @@ async def sync_manpower_status(
 ):
     result = await services.sync_vehicle(data)
     return result
+
+@router.post("/other_task/sync", response=SyncResult)
+async def sync_other_task(
+    services:PostServices = Depends(PostServices),
+    data:OtherTaskSync = Form(...)
+): 
+    """Sync Other task and store the 
+
+    Args:
+        services (PostServices, optional): Service responsible for processing the data. Defaults to Depends(PostServices).
+        data (OtherTaskSync, optional): Data send through multi-part/form . Defaults to Form(...).
+    Returns:
+        SyncResult: Result of the synchronization operation
+    """
+    
+    result = await services.sync_other_task(data)
+    return result
+
 # SYNC ROUTES ========================================================================================================================
