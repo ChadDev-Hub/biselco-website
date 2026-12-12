@@ -76,6 +76,25 @@ class PostServices:
         else:
             return False
 
+    async def verifiy_existing_othertask_image(self, image_hash,other_task_id):
+        existing_hash_image = (await self.session.execute(
+            select(OtherTaskImage)
+            .where(OtherTaskImage.image_hash == image_hash, OtherTaskImage.other_task_id != other_task_id)
+        ))
+        if(existing_hash_image):
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Image already exists"
+            )
+        image_already_exists = (await self.session.execute(
+            select(OtherTaskImage)
+            .where(OtherTaskImage.image_hash == image_hash, OtherTaskImage.other_task_id == other_task_id)
+        ))
+        if (image_already_exists):
+            return True
+        else:
+            return False
+        
     async def synced_line_construction(self, data: LineConstructionSync):
         """
         Method for handling the data of a synced line construction and updating the database accordingly. It verifies the location of the line construction, inserts the task into the database, and updates the status of the construction. It also checks if the line construction already exists in the database and returns.
@@ -355,21 +374,62 @@ class PostServices:
         except Exception as e:
             self.session.rollback()
             raise
+        
     async def sync_other_task(self, data: OtherTaskSync):
+        """Sync Other task
+                Args:
+                    data (OtherTaskSync): Other task data
+                Returns:
+                    dict: Other Task Data
+        """
         try:
             # SELECT THE EXISTING CONSTRUCTION RECORD
             construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).one()
             
             # VERIFY LOCATION 
-            location = verifyLocation(data.longitude, data.latitude, self.session)
+            location = await verifyLocation(data.longitude, data.latitude, self.session)
             
             # INSERT OTHER TASK
             insrt_stmt = insert(OtherTask).values({
                 OtherTask.uuid : data.uuid,
                 OtherTask.construction_id : construction_id,
-                OtherTask.
+                OtherTask.description : data.description,
+                OtherTask.is_synced : True,
+                OtherTask.is_deleted : False,
+                OtherTask.pct_acc : data.pct_acc,
+                OtherTask.village_id : location.village_id,
+                OtherTask.munipality_id : location.municipal_id
             })
             
+            uprt_stmt = insrt_stmt.on_conflict_do_update(
+                index_elements=[OtherTask.uuid],
+                set_={
+                    OtherTask.construction_id : insrt_stmt.excluded.construction_id,
+                    OtherTask.description : insrt_stmt.excluded.description,
+                    OtherTask.is_synced : insrt_stmt.excluded.is_synced,
+                    OtherTask.is_deleted : insrt_stmt.excluded.is_deleted,
+                    OtherTask.pct_acc : insrt_stmt.excluded.pct_acc,
+                    OtherTask.village_id : insrt_stmt.excluded.village_id,
+                    OtherTask.munipality_id : insrt_stmt.excluded.munipality_id
+                }
+            ).returning(OtherTask.id, OtherTask.images,OtherTask.datetime_synced,OtherTask.is_synced)
+            result = (await self.session.execute(uprt_stmt)).one()
+            hashed_image= hash_image(data.image)
+            verify_image = await self.verifiy_existing_othertask_image(hashed_image,result.id)
+            if not verify_image:
+                image_url = await upload_image(data.image.file)
+                insrt_image = insert(OtherTaskImage).values(
+                    {   OtherTaskImage.other_task_id: result.id,
+                        OtherTaskImage.image : image_url,
+                        OtherTaskImage.image_hash : hashed_image,
+                    }
+                )
+                await self.session.execute(insrt_image)
             await self.session.commit()
+            return {
+                "uuid" : str(result.uuid),
+                "is_synced" : result.is_synced,
+                "datetime_synced" : result.datetime_synced.astimezone(self.manilaTimezone),
+            }
         except Exception as e:
-            
+            raise

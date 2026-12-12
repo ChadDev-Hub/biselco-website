@@ -276,7 +276,10 @@ def upgrade() -> None:
         sa.Column("datetime_synced", sa.DateTime(timezone=True), nullable=True),
         sa.Column("is_deleted", sa.Boolean(), nullable=True),
         sa.Column("datetime_deleted", sa.DateTime(), nullable=True),
+        sa.Column("municipality_id", sa.Integer(), sa.ForeignKey("gis.municipality.id"), nullable=True),
+        sa.Column("village_id", sa.Integer(), sa.ForeignKey("gis.villages.id"), nullable=True),
         sa.Column("pct_acc", sa.Float(), nullable=True),
+        
         sa.Column("geometry", Geometry("POINT", srid=4326), nullable=True),
         schema="construction",
         if_not_exists=True
@@ -293,8 +296,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-
-    
     op.drop_table("other_task_image", schema="construction", if_exists=True)
     op.drop_table("other_task", schema="construction", if_exists=True)
     op.add_column(
