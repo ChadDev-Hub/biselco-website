@@ -114,7 +114,7 @@ async def sync_manpower_status(
     result = await services.sync_vehicle(data)
     return result
 
-@router.post("/other_task/sync", response=SyncResult)
+@router.post("/other_task/sync", response_model=SyncResult)
 async def sync_other_task(
     services:PostServices = Depends(PostServices),
     data:OtherTaskSync = Form(...)
@@ -128,7 +128,8 @@ async def sync_other_task(
         SyncResult: Result of the synchronization operation
     """
     
-    result = await services.SYNC
+    result = await services.sync_other_task(data)
+    print(result)
     return result
 
 # SYNC ROUTES ========================================================================================================================

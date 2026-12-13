@@ -11,8 +11,8 @@ class OtherTaskSync(BaseModel):
     cuuid: str
     date: date_type
     description: str
-    latitude: float
-    longitude: float
+    lat: float
+    lon: float
     image: UploadFile
     is_synced: Optional[bool] = None
     datetime_synced: Optional[str] = None

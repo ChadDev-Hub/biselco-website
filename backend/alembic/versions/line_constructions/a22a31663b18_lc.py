@@ -271,6 +271,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("uuid", sa.UUID(), nullable=True, unique=True),
         sa.Column("construction_id", sa.Integer(), sa.ForeignKey("construction.construction.id",ondelete="CASCADE", onupdate="CASCADE"), nullable=True),
+        sa.Column("date", sa.Date(), nullable=True),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("is_synced", sa.Boolean(), nullable=True),
         sa.Column("datetime_synced", sa.DateTime(timezone=True), nullable=True),

@@ -76,20 +76,20 @@ class PostServices:
         else:
             return False
 
-    async def verifiy_existing_othertask_image(self, image_hash,other_task_id):
+    async def verifiy_existing_othertask_image(self, image_hash,other_task_id, other_task_description):
         existing_hash_image = (await self.session.execute(
             select(OtherTaskImage)
             .where(OtherTaskImage.image_hash == image_hash, OtherTaskImage.other_task_id != other_task_id)
-        ))
+        )).scalar_one_or_none()
         if(existing_hash_image):
             await self.session.rollback()
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="Image already exists"
+                status_code=status.HTTP_409_CONFLICT, detail=f"Other Task: {other_task_description} Image Already Exists"
             )
         image_already_exists = (await self.session.execute(
             select(OtherTaskImage)
             .where(OtherTaskImage.image_hash == image_hash, OtherTaskImage.other_task_id == other_task_id)
-        ))
+        )).scalar_one_or_none()
         if (image_already_exists):
             return True
         else:
@@ -176,6 +176,7 @@ class PostServices:
                 "is_synced": result["is_synced"]
             }
         except Exception as e:
+            await self.session.rollback()
             raise
 
     async def synced_transformer_construction(self, data: TransformerConstructionSync):
@@ -235,7 +236,7 @@ class PostServices:
             # PROCESS AND HASH IMAGE AND VERIFY IT
             image_hash = hash_image(data.image.file)
             verified = await self.verify_existing_transformer_image(image_hash, result['id'])
-            print("image already exists: ", verified)
+         
             if not verified:
                 image_url = await upload_image(data.image, folder="transformer_constructions")
                 img_stmt = insert(TransformerInstallationImage).values(
@@ -253,6 +254,7 @@ class PostServices:
                 "is_synced": result['is_synced']
             }
         except Exception as e:
+            await self.session.rollback()
             raise
 
     async def sync_manpower_status(self, data: ManpowerStatusSync):
@@ -294,9 +296,8 @@ class PostServices:
                 "datetime_synced": result['datetime_synced'].astimezone(self.manilaTimezone)
              }
         except Exception as e:
-            print(e)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=e)
+            await self.session.rollback()
+            raise
 
     async def sync_constructions(self, data: ConstructionSync):
         try:
@@ -329,9 +330,8 @@ class PostServices:
                 "is_synced": result["is_synced"]
             }
         except Exception as e:
-            print(e)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=e)
+            await self.session.rollback()
+            raise 
 
     async def sync_vehicle(self, data: VehicleSync):
         """Sync and Store Vehicle Report
@@ -384,40 +384,44 @@ class PostServices:
         """
         try:
             # SELECT THE EXISTING CONSTRUCTION RECORD
-            construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).one()
+            construction_id = (await self.session.execute(select(Construction.id).where(Construction.uuid == data.cuuid))).scalar_one()
             
             # VERIFY LOCATION 
-            location = await verifyLocation(data.longitude, data.latitude, self.session)
+            location = await verifyLocation(data.lon, data.lat, self.session)
             
             # INSERT OTHER TASK
             insrt_stmt = insert(OtherTask).values({
                 OtherTask.uuid : data.uuid,
+                OtherTask.date : data.date, 
                 OtherTask.construction_id : construction_id,
                 OtherTask.description : data.description,
                 OtherTask.is_synced : True,
                 OtherTask.is_deleted : False,
                 OtherTask.pct_acc : data.pct_acc,
                 OtherTask.village_id : location.village_id,
-                OtherTask.munipality_id : location.municipal_id
+                OtherTask.municipality_id : location.municipal_id,
+                OtherTask.geometry : ST_Point(data.lon, data.lat)
             })
             
             uprt_stmt = insrt_stmt.on_conflict_do_update(
                 index_elements=[OtherTask.uuid],
                 set_={
                     OtherTask.construction_id : insrt_stmt.excluded.construction_id,
+                    OtherTask.date: insrt_stmt.excluded.date,
                     OtherTask.description : insrt_stmt.excluded.description,
                     OtherTask.is_synced : insrt_stmt.excluded.is_synced,
                     OtherTask.is_deleted : insrt_stmt.excluded.is_deleted,
                     OtherTask.pct_acc : insrt_stmt.excluded.pct_acc,
                     OtherTask.village_id : insrt_stmt.excluded.village_id,
-                    OtherTask.munipality_id : insrt_stmt.excluded.munipality_id
+                    OtherTask.municipality_id : insrt_stmt.excluded.municipality_id,
+                    OtherTask.geometry : insrt_stmt.excluded.geometry
                 }
-            ).returning(OtherTask.id, OtherTask.images,OtherTask.datetime_synced,OtherTask.is_synced)
+            ).returning(OtherTask.id, OtherTask.uuid,OtherTask.datetime_synced,OtherTask.is_synced, OtherTask.description)
             result = (await self.session.execute(uprt_stmt)).one()
-            hashed_image= hash_image(data.image)
-            verify_image = await self.verifiy_existing_othertask_image(hashed_image,result.id)
+            hashed_image= hash_image(data.image.file)
+            verify_image = await self.verifiy_existing_othertask_image(hashed_image,result.id, result.description)
             if not verify_image:
-                image_url = await upload_image(data.image.file)
+                image_url = await upload_image(data.image, folder="other_task")
                 insrt_image = insert(OtherTaskImage).values(
                     {   OtherTaskImage.other_task_id: result.id,
                         OtherTaskImage.image : image_url,
@@ -432,4 +436,5 @@ class PostServices:
                 "datetime_synced" : result.datetime_synced.astimezone(self.manilaTimezone),
             }
         except Exception as e:
+            await self.session.rollback()
             raise

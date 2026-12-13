@@ -240,17 +240,18 @@ class OtherTask(BaseModel):
     id:Mapped[int] = mapped_column(primary_key=True)
     uuid: Mapped[uuid.UUID] = mapped_column(unique=True, nullable=False)
     construction_id: Mapped[int] = mapped_column(ForeignKey("construction.construction.id"))
+    date: Mapped[date] = mapped_column(nullable=True)
     description: Mapped[str] = mapped_column(nullable=True)
     is_synced:Mapped[bool] = mapped_column(nullable=True)
     datetime_synced: Mapped[datetime] = mapped_column(nullable=True, default=func.now())
     is_deleted:Mapped[bool] = mapped_column(nullable=True)
     datetime_deleted: Mapped[datetime] = mapped_column(nullable=True)
     village_id: Mapped[int] = mapped_column(nullable=True)
-    munipality_id: Mapped[int]
+    municipality_id: Mapped[int]
     pct_acc:Mapped[float] = mapped_column(nullable=True)
     geometry:Mapped[WKBElement] = mapped_column(type_=Geometry(geometry_type="POINT", srid=4326),nullable=True)
-    construction_activity: Mapped[Construction] = relationship(back_populates="other_tasks")
-    images: Mapped[List[OtherTaskImage]] = relationship(back_populates="other_tasks", cascade="all, delete-orphan")
+    construction_activity: Mapped[Construction] = relationship(back_populates="other_task")
+    images: Mapped[List[OtherTaskImage]] = relationship(back_populates="other_task", cascade="all, delete-orphan")
 
 class OtherTaskImage(BaseModel):
     __tablename__ = "other_task_image"
