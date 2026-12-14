@@ -25,7 +25,7 @@ def upgrade() -> None:
     op.drop_constraint("users_account_email_key",
                        "users_account", type_="unique", if_exists=True)
     op.add_column(
-        "change_meter", 
+        "change_meter",
         sa.Column(
             "is_reported",
             sa.Boolean(),
@@ -77,10 +77,10 @@ def upgrade() -> None:
                    FOR EACH ROW EXECUTE FUNCTION technical_dep.change_meter_trigger_func();
     """
     )
-    
+
     # TRIGGER FOR SERVICE DROP
     op.execute(
-    """CREATE OR REPLACE FUNCTION gis.update_service_drop_func()
+        """CREATE OR REPLACE FUNCTION gis.update_service_drop_func()
     RETURNS TRIGGER AS $$
     BEGIN
     UPDATE gis.service_drop
@@ -123,7 +123,7 @@ def upgrade() -> None:
         ),
         schema="technical_dep",
     )
-    
+
     # TRIGGER FOR NEW_CONNECTION
     op.execute("""
                CREATE OR REPLACE FUNCTION technical_dep.new_connection_trigger_func()
@@ -145,8 +145,8 @@ def upgrade() -> None:
                     meter_brand = excluded.meter_brand, 
                     date_installed = excluded.date_installed, 
                     image = excluded.image;
-                    RETURN NEW;
                     end if;
+                    RETURN NEW;
                END;
                $$ LANGUAGE plpgsql; 
     
@@ -156,8 +156,7 @@ def upgrade() -> None:
                               ON technical_dep.new_connection
                               FOR EACH ROW EXECUTE FUNCTION technical_dep.new_connection_trigger_func(); 
                """)
-    
-    
+
     # CREATING INDEX FOR SEARCHING
     # CONSUMER METER-------------------------------------
     # ACCOUNT NO
@@ -167,7 +166,7 @@ def upgrade() -> None:
         schema="gis",
         if_exists=True,
     )
-    
+
     op.create_index(
         "idx_consumer_meter_meter_no_trgm",
         "consumer_meter",
@@ -179,8 +178,7 @@ def upgrade() -> None:
         postgresql_using="gin",
         schema="gis",
     )
-    
-    
+
     # CHANGE METER
     op.create_index(
         "idx_change_meter_consumer_name_trgm",
@@ -206,15 +204,15 @@ def upgrade() -> None:
         postgresql_using="gin",
         schema="technical_dep",
     )
-    
-    
+
     # SET TRGM LIMIT
     op.execute(
-    """
+        """
      ALTER DATABASE biselcowebsite SET pg_trgm.similarity_threshold = 0.2;
     """
     )
-    
+
+
 def downgrade() -> None:
     """Downgrade schema."""
     op.create_unique_constraint(
@@ -238,17 +236,22 @@ def downgrade() -> None:
         """
     )
     op.drop_column("new_connection", "is_reported", schema="technical_dep")
-    op.drop_column("new_connection", "datetime_reported", schema="technical_dep")
+    op.drop_column("new_connection", "datetime_reported",
+                   schema="technical_dep")
     op.drop_column("change_meter", "is_reported", schema="technical_dep")
     op.drop_column("change_meter", "datetime_reported", schema="technical_dep")
-    
-    op.drop_index("idx_consumer_meter_account_no_unique", table_name="consumer_meter", schema="gis", if_exists=True)
-    op.drop_index("idx_consumer_meter_meter_no_trgm", table_name="consumer_meter", schema="gis")
-    op.drop_index("idx_change_meter_consumer_name_trgm", table_name="change_meter", schema="technical_dep")
-    op.drop_index("idx_new_connection_consumer_name_trgm", table_name="new_connection", schema="technical_dep")
-    
+
+    op.drop_index("idx_consumer_meter_account_no_unique",
+                  table_name="consumer_meter", schema="gis", if_exists=True)
+    op.drop_index("idx_consumer_meter_meter_no_trgm",
+                  table_name="consumer_meter", schema="gis")
+    op.drop_index("idx_change_meter_consumer_name_trgm",
+                  table_name="change_meter", schema="technical_dep")
+    op.drop_index("idx_new_connection_consumer_name_trgm",
+                  table_name="new_connection", schema="technical_dep")
+
     op.execute(
         """
          ALTER DATABASE biselcowebsite SET pg_trgm.similarity_threshold = 0.3;
         """
-        )
+    )

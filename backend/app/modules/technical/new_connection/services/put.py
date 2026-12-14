@@ -16,13 +16,21 @@ class PutNewConnectionService:
         self.session = session
         
     async def check_image_hash(self, image_hash, current_new_connection_id):
-        stmt = (await self.session.execute(
+        is_image_already_associated = (await self.session.execute(
             select(NewConnectionImage)
             .where(NewConnectionImage.image_hash == image_hash, 
                    NewConnectionImage.new_connection_id != current_new_connection_id)
         )).scalar_one_or_none()
-        if stmt:
+        if is_image_already_associated:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Image already exists")
+        is_image_already_exists = (await self.session.execute(
+            select(NewConnectionImage)
+            .where(NewConnectionImage.image_hash == image_hash,NewConnectionImage.new_connection_id == current_new_connection_id)
+        )).scalar_one_or_none()
+        if is_image_already_exists:
+            return True
+        else:
+            return False
         
     async def sync_new_connection(self, data:NewConnectionSyncRequests):
         try:
@@ -70,48 +78,35 @@ class PutNewConnectionService:
                     NewConnection.is_deleted: insert_stmt.excluded.is_deleted,
                     NewConnection.datetime_deleted: insert_stmt.excluded.datetime_deleted
                     }
-            ).returning(NewConnection.id)
-            new_connection = (await self.session.execute(upsert_stmt)).scalar_one()
+            ).returning(NewConnection.id, NewConnection.uuid, NewConnection.datetime_synced, NewConnection.is_synced)
+            new_connection = (await self.session.execute(upsert_stmt)).one()
             
             if data.image:
                 image_hash = hash_image(data.image.file)
             
-            await self.check_image_hash(image_hash=image_hash, current_new_connection_id=new_connection)
+            image_exists = await self.check_image_hash(image_hash=image_hash, current_new_connection_id=new_connection.id)
             
-            existing_img_hash = (await self.session.execute(select(NewConnectionImage).where(
-                NewConnectionImage.new_connection_id == new_connection))).scalar_one_or_none()
             
-            if existing_img_hash is None or existing_img_hash.image_hash != image_hash:
+            
+            if not image_exists:
                 image_url = await upload_image(file=data.image, folder="new_connection")
                 img_insrt = {
-                    "new_connection_id": new_connection,
+                    "new_connection_id": new_connection.id,
                     "image": image_url,
                     "image_hash": image_hash
                 }
-                if existing_img_hash is not None:
-                    img_insrt["id"] = existing_img_hash.id
-                
                 insrt_tmt = insert(NewConnectionImage).values(img_insrt)
-                upsert_tmt = insrt_tmt.on_conflict_do_update(
-                    index_elements=[NewConnectionImage.id],
-                    set_={
-                        NewConnectionImage.new_connection_id: insrt_tmt.excluded.new_connection_id,
-                        NewConnectionImage.image: insrt_tmt.excluded.image,
-                        NewConnectionImage.image_hash: insrt_tmt.excluded.image_hash,
-                    }
-                )
-                await self.session.execute(upsert_tmt)
+                await self.session.execute(insrt_tmt)
             await self.session.commit()
-            # QUERY LATEST DATA
-            result = (await self.session.execute(select(NewConnection).where(NewConnection.id == new_connection))).scalar_one()
-            
+          
             # CREATE NEW CONNECTION DATA
             new_connection_data = {
-                "uuid": result.uuid,
-                "is_synced": result.is_synced,
-                "datetime_synced": (result.datetime_synced.astimezone(timezone('Asia/Manila'))).strftime("%Y-%m-%d %I:%M %p"),
+                "uuid": new_connection.uuid,    
+                "is_synced": new_connection.is_synced,
+                "datetime_synced": (new_connection.datetime_synced.astimezone(timezone('Asia/Manila'))).strftime("%Y-%m-%d %I:%M %p"),
             }
             return new_connection_data
         except Exception as e:
             await self.session.rollback()
+            print("Error", e)
             raise
